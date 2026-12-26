@@ -190,6 +190,92 @@ test("a run-time error is located by compiling again", () => {
   ).toBe("\nINCORRECT TYPE");
 });
 
+const SYNTAX = "SYNTAX ERROR";
+const TYPE = "INCORRECT TYPE";
+
+test("procedure parameters as in Jensen and Wirth, not ISO 7185", () => {
+  const print = "PROCEDURE W(X:INTEGER); BEGIN WRITE(X:2) END;";
+  expect(
+    run(`${print}\nPROCEDURE P(PROCEDURE Q); BEGIN Q(7) END;`, "P(W)"),
+  ).toBe(" 7");
+  expect(
+    run(
+      `${print}\nPROCEDURE P(PROCEDURE Q(X:INTEGER)); BEGIN Q(7) END;`,
+      "P(W)",
+    ),
+  ).toContain(SYNTAX);
+});
+
+test("sections: LABEL, CONST, TYPE, VAR, each once", () => {
+  expect(
+    run("LABEL 1; CONST A=1; TYPE T=INTEGER; VAR I:T;", "1: I:=A; WRITE(I:2)"),
+  ).toBe(" 1");
+  expect(run("CONST A=1; LABEL 1;", "1:")).toContain(SYNTAX);
+  expect(run("VAR I:INTEGER;\nVAR J:INTEGER;", "I:=1")).toContain(SYNTAX);
+});
+
+for (const [declarations, body] of [
+  ["VAR S:STRING;", ""],
+  ["VAR S:BYTE;", ""],
+  ["VAR S:SET OF CHAR;", ""],
+  ["VAR S:FILE OF CHAR;", ""],
+  ["VAR S:PACKED ARRAY[1..2] OF CHAR;", ""],
+  ["TYPE R=RECORD CASE B:BOOLEAN OF TRUE:(X:INTEGER) END;", ""],
+  ["CONST A:INTEGER=5;", ""],
+  ["VAR A:INTEGER ABSOLUTE 5;", ""],
+  ["", "WRITE($FF)"],
+  ["", "WRITE(#FF)"],
+  ["", "WRITE(1 SHL 2)"],
+  ["", "INLINE(0)"],
+  ["", "EXIT"],
+  ["", "{X} WRITE('A')"],
+  ["", "IF EOLN THEN"],
+  ["", "WRITE ('A')"],
+  ["", "WRITE( 1)"],
+  ["VAR A:INTEGER;", "A :=1"],
+])
+  test(`not in the language: ${declarations}${body}`, () => {
+    expect(run(declarations, body)).toContain(SYNTAX);
+  });
+
+test("no file list in the program heading", () => {
+  expect(machine.compile("PROGRAM T(INPUT,OUTPUT);\nBEGIN\nEND.")).toContain(
+    SYNTAX,
+  );
+});
+
+test("subranges are kept as an offset from the lower bound", () => {
+  const vars = "VAR X:5..9; I:INTEGER;";
+  expect(run(vars, "X:=7; I:=X; WRITE(I:2,ORD(X):2)")).toBe(" 7 2");
+  expect(run(vars, "X:=7; I:=X+1")).toContain(TYPE);
+  expect(run(vars, "X:=7; WRITE(X)")).toContain(TYPE);
+});
+
+test("arrays match by structure, records by declaration", () => {
+  const two = (type: string) => `VAR A:${type}; B:${type};`;
+  expect(
+    run(two("ARRAY[1..3] OF INTEGER"), "A[2]:=4; B:=A; WRITE(B[2]:2)"),
+  ).toBe(" 4");
+  expect(run(two("RECORD X:INTEGER END"), "B:=A")).toContain(TYPE);
+});
+
+test("character arrays take a string but cannot be written", () => {
+  const vars = "VAR S:ARRAY[1..5] OF CHAR;";
+  expect(run(vars, "S:='HELLO'; WRITE(S[1],S[5])")).toBe("HO");
+  expect(run(vars, "S:='HELLO'; WRITE(S)")).toContain(TYPE);
+});
+
+test("MOD takes the sign of the quotient", () => {
+  expect(run("", "WRITE(7 MOD 3:3,-7 MOD 3:3,7 MOD -3:3,-7 MOD -3:3)")).toBe(
+    "  1 -1 -1  1",
+  );
+});
+
+test("an empty string overwrites memory", () => {
+  const victim = new Machine(original);
+  expect(() => victim.compile(program("", "WRITE('')"))).toThrow("write to");
+});
+
 const SESSION: [string, string][] = [
   [FACTORIAL, "7\r"],
   [

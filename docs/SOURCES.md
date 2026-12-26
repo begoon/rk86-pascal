@@ -13,6 +13,11 @@
   В репозиторий они не включены: там указан домашний адрес автора.
 - **Тексты процедур на Паскале**:
   [архив](https://raw.githubusercontent.com/xintrea/mytetra_syncro/master/base/1577522522up0nwpjzf6.zip).
+- **Для сравнения языка**:
+  [Йенсен, Вирт. Pascal User Manual and Report](https://archive.org/details/h42_Pascal_User_Manual_and_Report_Second_Edition),
+  2-е изд.; [руководство HiSoft Pascal 4T](https://spectrumcomputing.co.uk/pub/sinclair/games-info/h/HiSoftPascal4T.txt).
+  Признаки Turbo Pascal и UCSD Pascal указаны по памяти, без сверки
+  с руководствами.
 
 ## Авторство
 
